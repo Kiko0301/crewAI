@@ -724,3 +724,23 @@ class TestRealVideoFile:
 
         assert "duration" in str(exc_info.value).lower()
         assert "2s" in str(exc_info.value)
+
+
+class TestGenericFileContentTypeNormalization:
+    def test_text_with_charset_parameter_is_validated_as_text(self) -> None:
+        file = File(
+            source=FileBytes(
+                data=b"hello",
+                content_type="Text/Plain; charset=utf-8",
+            )
+        )
+
+        assert validate_file(file, ANTHROPIC_CONSTRAINTS) == []
+
+    def test_url_source_is_not_read_during_validation(self) -> None:
+        from crewai_files import FileUrl
+
+        file = File(source=FileUrl(url="https://example.com/file.txt"))
+
+        with patch.object(File, "read", side_effect=AssertionError("read called")):
+            assert validate_file(file, ANTHROPIC_CONSTRAINTS) == []
