@@ -546,7 +546,9 @@ def _validate_detected_file(
     ``File`` carries no concrete type, so dispatch on the MIME type that its
     source detected. Without this, generic files bypass validation entirely.
     """
-    content_type = file.content_type
+    if isinstance(getattr(file.source, "url", None), str):
+        return []
+        content_type = (file.content_type or "").split(";", 1)[0].strip().lower() or ""
 
     if content_type.startswith("image/"):
         if constraints.image is None:
