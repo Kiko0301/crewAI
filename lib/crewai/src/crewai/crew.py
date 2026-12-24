@@ -2177,7 +2177,7 @@ class Crew(FlowTrackable, BaseModel):
                 # for context and crashes str()/to_dict(); rebuild the
                 # task's own model instead.
                 stored_pydantic = (
-                    task.output_pydantic.model_validate(stored_pydantic)
+                    _validated_pydantic_output(task.output_pydantic, stored_pydantic)
                     if task.output_pydantic is not None
                     else None
                 )
@@ -2636,3 +2636,15 @@ To enable tracing, do any one of these:
             padding=(1, 2),
         )
         console.print(panel)
+
+
+def _validated_pydantic_output(model: type[BaseModel], value: Any) -> Any:
+    try:
+        return model.model_validate(value)
+    except Exception:
+        return value if isinstance(value, model) else None
+
+
+
+
+
