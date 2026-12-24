@@ -245,7 +245,7 @@ class Settings(BaseModel):
 
     def dump(self) -> None:
         """Save current settings to settings.json."""
-        if str(self.config_path) == os.devnull:
+        if str(self.config_path).lower() in {os.devnull.lower(), "/dev/null", "nul"}:
             return
 
         try:
