@@ -60,3 +60,38 @@ def test_in_memory_settings_dump_is_noop(
     settings.dump()
 
     assert writes == []
+
+
+def test_in_memory_settings_use_windows_null_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings_module, "get_writable_config_path", lambda: None)
+    monkeypatch.setattr(settings_module.os, "devnull", "NUL")
+    writes: list[tuple[object, ...]] = []
+    monkeypatch.setattr(
+        settings_module,
+        "_write_secure_json",
+        lambda *args: writes.append(args),
+    )
+
+    settings = settings_module.Settings()
+    settings.dump()
+
+    assert settings.config_path == Path("NUL")
+    assert writes == []
+
+
+def test_settings_dump_skips_posix_null_path_on_any_platform(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    writes: list[tuple[object, ...]] = []
+    monkeypatch.setattr(settings_module.os, "devnull", "NUL")
+    monkeypatch.setattr(
+        settings_module,
+        "_write_secure_json",
+        lambda *args: writes.append(args),
+    )
+
+    settings_module.Settings(config_path=Path("/dev/null")).dump()
+
+    assert writes == []
