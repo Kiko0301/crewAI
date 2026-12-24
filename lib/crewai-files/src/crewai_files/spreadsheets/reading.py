@@ -714,7 +714,7 @@ def _header_names(row: list[Cell], width: int) -> list[str]:
     used: set[str] = set()
     for i in range(width):
         cell = row[i] if i < len(row) else None
-        name = "" if _blank(cell) else text_of(cell)[:80]
+        name = "" if _blank(cell) else " ".join(text_of(cell).split())[:80]
         name = name or f"column_{i + 1}"
         seen[name] = seen.get(name, 0) + 1
         unique = name if seen[name] == 1 else f"{name} ({seen[name]})"
