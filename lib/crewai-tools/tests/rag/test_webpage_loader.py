@@ -1,9 +1,44 @@
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, PropertyMock, patch
 
 from crewai_tools.rag.base_loader import LoaderResult
 from crewai_tools.rag.loaders.webpage_loader import WebPageLoader
 from crewai_tools.rag.source_content import SourceContent
 import pytest
+from requests import Response
+from requests.utils import get_encoding_from_headers
+
+
+@pytest.mark.parametrize(
+    ("content_type", "guess"),
+    [
+        ("text/html; charset=windows-1252", "utf-8"),
+        ('text/html; Charset="windows-1252"', "utf-8"),
+        ("text/html", "windows-1252"),
+        ("text/html; charset=unknown-encoding", "windows-1252"),
+    ],
+)
+def test_page_uses_declared_charset_before_detection(
+    content_type: str, guess: str
+) -> None:
+    """Prefer a usable HTTP charset and detect only when needed."""
+    response = Response()
+    response.status_code = 200
+    response.headers["Content-Type"] = content_type
+    response.encoding = get_encoding_from_headers(response.headers)
+    response._content = "<title>Café</title><p>Price: €5</p>".encode("windows-1252")
+
+    with (
+        patch(
+            "crewai_tools.rag.loaders.webpage_loader.safe_get", return_value=response
+        ),
+        patch.object(
+            Response, "apparent_encoding", new_callable=PropertyMock, return_value=guess
+        ),
+    ):
+        result = WebPageLoader().load(SourceContent("https://example.com/menu"))
+
+    assert result.metadata["title"] == "Café"
+    assert "Price: €5" in result.content
 
 
 class TestWebPageLoader:

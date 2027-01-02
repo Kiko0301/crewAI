@@ -1,3 +1,5 @@
+import codecs
+from email.message import Message
 import re
 from typing import Any, Final
 
@@ -27,7 +29,17 @@ class WebPageLoader(BaseLoader):
         try:
             response = safe_get(url, timeout=15, headers=headers)
             response.raise_for_status()
-            response.encoding = response.apparent_encoding
+            # Requests defaults text/html to ISO-8859-1 even without a charset.
+            # Only an explicit, usable charset should override detection.
+            content_type = Message()
+            content_type["Content-Type"] = response.headers.get("content-type", "")
+            charset = content_type.get_content_charset()
+            if charset:
+                try:
+                    codecs.lookup(charset)
+                except LookupError:
+                    charset = None
+            response.encoding = charset or response.apparent_encoding
 
             soup = BeautifulSoup(response.text, "html.parser")
 
