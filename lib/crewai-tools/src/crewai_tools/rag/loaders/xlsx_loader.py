@@ -102,7 +102,8 @@ class XLSXLoader(BaseLoader):
                     ]
                     sheets.append(sheet.title)
                     text_parts.append(f"Sheet: {sheet.title}")
-                    text_parts.append("Headers: " + " | ".join(headers))
+                    header_index = len(text_parts)
+                    text_parts.append("")  # Fill after the last row.
                     text_parts.append("-" * 50)
 
                     for row_num, row in enumerate(rows, 1):
@@ -110,6 +111,14 @@ class XLSXLoader(BaseLoader):
                             truncated = True
                             break
                         scannable -= len(row)
+
+                        # Without a declared sheet width, openpyxl yields rows
+                        # of different lengths. Keep cells past the first row.
+                        if len(row) > len(headers):
+                            headers.extend(
+                                f"Column {idx}"
+                                for idx in range(len(headers) + 1, len(row) + 1)
+                            )
 
                         cells = [
                             f"{header}: {self._cell_text(cell)}"
@@ -125,6 +134,7 @@ class XLSXLoader(BaseLoader):
                         total_rows += 1
                         text_parts.append(f"Row {row_num}: {' | '.join(cells)}")
 
+                    text_parts[header_index] = "Headers: " + " | ".join(headers)
                     if truncated:
                         break
             finally:

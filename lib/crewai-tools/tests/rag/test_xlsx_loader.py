@@ -27,6 +27,44 @@ def workbook_path(tmp_path: Path) -> str:
     return str(path)
 
 
+@pytest.fixture
+def uneven_workbook(tmp_path: Path) -> Path:
+    """Write-only workbooks can have rows wider than the first row."""
+    book = Workbook(write_only=True)
+    sheet = book.create_sheet("Orders")
+    sheet.append(["Order"])
+    sheet.append(["A", "paid"])
+    sheet.append([None, None, "pending"])
+    sheet.append(["B"])
+    path = tmp_path / "orders.xlsx"
+    book.save(path)
+    return path
+
+
+def test_keeps_cells_beyond_the_header_width(uneven_workbook: Path) -> None:
+    result = XLSXLoader().load(SourceContent(uneven_workbook))
+
+    assert "Headers: Order | Column 2 | Column 3" in result.content
+    assert "Row 1: Order: A | Column 2: paid" in result.content
+    assert "Row 2: Column 3: pending" in result.content
+    assert "Row 3: Order: B" in result.content
+    assert result.metadata["rows"] == 3
+    assert result.metadata["truncated"] is False
+
+
+def test_cells_beyond_the_header_count_toward_the_limit(
+    uneven_workbook: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(xlsx_loader, "_XLSX_MAX_CELLS", 2)
+
+    result = XLSXLoader().load(SourceContent(uneven_workbook))
+
+    assert "Column 2: paid" in result.content
+    assert "pending" not in result.content
+    assert result.metadata["rows"] == 1
+    assert result.metadata["truncated"] is True
+
+
 class TestXLSXLoader:
     def test_loads_every_sheet(self, workbook_path: str) -> None:
         result = XLSXLoader().load(SourceContent(workbook_path))
